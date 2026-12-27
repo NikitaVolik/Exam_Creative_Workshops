@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { api } from "./api.js";
 
 export default function NewItemPage() {
@@ -14,6 +14,29 @@ export default function NewItemPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [programTitles, setProgramTitles] = useState([])
+  const [programsLoading, setProgramsLoading] = useState(true)
+  const [programsError, setProgramsError] = useState('')
+  const [programsVersion, setProgramsVersion] = useState(0)
+  const [programsOpen, setProgramsOpen] = useState(false)
+  
+  useEffect(() => {
+    let active = true
+    api('/program-options')
+      .then(data => {
+        if (active) setProgramTitles(data)
+      })
+      .catch(err => {
+        if (active) {
+          setProgramTitles([])
+          setProgramsError(err.message)
+        }
+      })
+      .finally(() => {
+        if (active) setProgramsLoading(false)
+      })
+    return () => { active = false }
+  }, [programsVersion])
 
   function change(event) {
     const { name, value } = event.target
@@ -67,17 +90,78 @@ export default function NewItemPage() {
     <>
       <h1>Новая заявка</h1>
       <form className="card stack" onSubmit={submit} noValidate>
-        <label className="field">
-          <span>Программа</span>
-          <input
-            name="title"
-            value={form.title}
-            onChange={change}
-            required
-            maxLength={150}
-            disabled={saving}
-          />
-        </label>
+        <div className="field">
+          <label htmlFor="program-title">Программа</label>
+          <div className="program-control">
+            <input
+              id="program-title"
+              name="title"
+              list="program-suggestions"
+              autoComplete="off"
+              value={form.title}
+              onChange={event => {
+                change(event)
+                setProgramsOpen(false)
+              }}
+              required
+              maxLength={150}
+              disabled={saving}
+            />
+            <button
+              type="button"
+              className="program-arrow"
+              aria-label="Все программы"
+              aria-expanded={programsOpen}
+              aria-controls="all-programs"
+              disabled={saving || programsLoading}
+              onClick={() => {
+                if (programsOpen) {
+                  setProgramsOpen(false)
+                  return
+                }
+                setProgramsOpen(true)
+                setProgramsLoading(true)
+                setProgramsError('')
+                setProgramsVersion(current => current + 1)
+              }}
+            >
+              ▾
+            </button>
+            {programsOpen && !programsLoading && !programsError && programTitles.length > 0 && (
+              <select
+                id="all-programs"
+                className="program-all-list"
+                aria-label="Все программы"
+                size={Math.max(2, Math.min(programTitles.length + 1, 6))}
+                value={programTitles.includes(form.title.trim()) ? form.title.trim() : ''}
+                disabled={saving}
+                onChange={event => {
+                  setForm(current => ({ ...current, title: event.target.value }))
+                  setMessage('')
+                  setProgramsOpen(false)
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Escape') setProgramsOpen(false)
+                }}
+              >
+                <option value="" disabled hidden>Выберите программу</option>
+                {programTitles.map(title => (
+                  <option key={title} value={title}>{title}</option>
+                ))}
+              </select>
+            )}
+          </div>
+          <datalist id="program-suggestions">
+            {programTitles.map(title => (
+              <option key={title} value={title} />
+            ))}
+          </datalist>
+        </div>
+        {programsLoading && <p role="status">Загрузка программ...</p>}
+        {programsError && <p className="form-error" role="alert">{programsError}</p>}
+        {!programsLoading && !programsError && programTitles.length === 0 && (
+          <p role="status">Подсказок пока нет. Введите название программы вручную.</p>
+        )}
         <label className="field">
           <span>Уровень подготовки</span>
           <select

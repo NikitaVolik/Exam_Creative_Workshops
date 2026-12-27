@@ -53,7 +53,7 @@ export function addReviewRoutes(app, auth) {
     }
 
     if (rows[0].status !== 'completed') {
-      return res.status(403).json({ message: "Заявка ещё не завершена" })
+      return res.status(403).json({ message: "Программа ещё не завершена" })
     }
 
     try {
